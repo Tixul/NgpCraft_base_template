@@ -252,7 +252,7 @@ You need the Toshiba TLCS-900/H toolchain and a working `make` command:
 | `tuconv` | Format converter (ABS to S-record) |
 | `s242ngp` | S-record to NGP cartridge ROM |
 | `make` | Build driver used by the template |
-| `system.lib` | Optional — flash save works without it (standalone stubs) |
+| `system.lib`, `c900ml.lib` | Not needed — `lib/ngpcraft.lib` (included, free) replaces both |
 | `Python 3.11` (`py`) | Build helpers used by make targets |
 
 Recommended Windows setup:
@@ -265,6 +265,25 @@ Template expectation:
 - `build.bat` sets `THOME` from `compilerPath` for the Toshiba tools
 - `make` itself still has to be installed and available on your machine
 - `system.lib` is optional — flash save is fully self-contained (standalone AMD stubs)
+- the C library is included: see [Free C library](#free-c-library-lib) below
+
+### Free C library (`lib/`)
+
+`lib/ngpcraft.lib` is a free, open-source (MIT) replacement for the two proprietary libraries
+of the original kit, `system.lib` and `c900ml.lib`: BIOS helpers (`SYSTEM_CALL`,
+`WRITE_FLASH_RAM`, `CLR_FLASH_RAM`...), 32-bit multiply/divide, `float`/`double`/`long double`,
+and the C library (`string.h`, `ctype.h`, `stdlib.h`, `stdio.h` with `sprintf`/`sscanf`,
+`math.h`). Its headers are in `lib/include/`.
+
+- The makefile links it automatically, and adds `lib/include/` after the project's own include
+  folders.
+- The linker only takes the routines your code calls and does not define itself: a project
+  that uses none of them gets exactly the same ROM.
+- To use the original kit's libraries instead, set `NGPC_LIB` (line `SET NGPC_LIB=ngpcraft` in
+  `build.bat`, or `make NGPC_LIB=...`): `ngpcraft` (default), `official` (the kit's `c900ml.lib`
+  from `compilerPath\LIB` plus `system.lib`) or `none`. Details: `lib/README.md`.
+- Sources, tests and notes: [NgpCraft_Toolchain](https://github.com/Tixul/NgpCraft_Toolchain)
+  (`toolchain/lib`).
 
 Optional:
 - `NGPRomResize.exe` or `.py` in a `utils/` folder (pads ROM to 2 MB for flash carts)

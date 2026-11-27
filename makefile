@@ -134,10 +134,36 @@ SYSTEM_LIB ?=
 # Default clean build: keep this empty.
 # Only pass SYSTEM_LIB if you explicitly need Toshiba flash helper symbols.
 
-ifneq ($(strip $(SYSTEM_LIB)),)
-LINK_LIBS = "$(SYSTEM_LIB)"
-else
+# Library linked last (see lib/README.md). NGPC_LIB chooses it:
+#   ngpcraft (default) : lib/ngpcraft.lib, free and open-source replacement for the kit's
+#                        system.lib + c900ml.lib (https://github.com/Tixul/NgpCraft_Toolchain)
+#   official           : the kit's c900ml.lib ($(THOME)/LIB) and system.lib (SYSTEM_LIB, or
+#                        system.lib at the project root)
+#   none               : no library
+# e.g. `make NGPC_LIB=official`, or `SET NGPC_LIB=official` in build.bat. The linker only
+# takes the routines your code calls and does not define itself. A SYSTEM_LIB given
+# explicitly is always linked first.
+NGPC_LIB ?= ngpcraft
+NGPCRAFT_LIB ?= lib/ngpcraft.lib
+
 LINK_LIBS =
+ifneq ($(strip $(SYSTEM_LIB)),)
+LINK_LIBS += "$(SYSTEM_LIB)"
+endif
+ifeq ($(NGPC_LIB),ngpcraft)
+ifneq ($(wildcard $(NGPCRAFT_LIB)),)
+LINK_LIBS += "$(NGPCRAFT_LIB)"
+# its C headers (stdio.h, string.h, math.h...): after the project's own ones
+CDEFS += -I$(dir $(NGPCRAFT_LIB))include
+endif
+endif
+ifeq ($(NGPC_LIB),official)
+ifeq ($(strip $(SYSTEM_LIB)),)
+ifneq ($(wildcard system.lib),)
+LINK_LIBS += "system.lib"
+endif
+endif
+LINK_LIBS += "$(THOME)/LIB/c900ml.lib"
 endif
 
 # ---- Rules ----

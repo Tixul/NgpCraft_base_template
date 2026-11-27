@@ -16,6 +16,10 @@ REM ============================================================
 REM --- Toolchain path (folder that contains BIN\cc900.exe) ---
 SET compilerPath=C:\t900
 
+REM --- Library linked last: ngpcraft (free, lib\ngpcraft.lib), official (the kit's
+REM     c900ml.lib from compilerPath\LIB, plus system.lib) or none. See lib\README.md ---
+SET NGPC_LIB=ngpcraft
+
 REM --- Flash save (standalone -- no system.lib required) ---
 REM     0 = disabled (default)   1 = enabled
 SET FlashSave=0

@@ -13,14 +13,6 @@ bin/
 *.s24
 *.rel
 
-# Toolchain binaries (Toshiba cc900 — not redistributable, obtain separately)
-asm900.exe
-thc1.exe
-thc2.exe
-
-# system.lib — proprietary Toshiba file (place at project root, not committed)
-system.lib
-
 # Backup files
 *.bak
 *.bak_*
@@ -29,3 +21,26 @@ system.lib
 __pycache__/
 *.pyc
 *.pyo
+
+# Official Toshiba toolchain (cc900 kit): proprietary, not redistributable, obtain separately.
+# Keep it outside the project (build.bat: compilerPath, e.g. C:\t900); never commit any of it.
+/t900/
+/T900/
+[Cc][Cc]900.[Ee][Xx][Ee]
+[Aa][Ss][Mm]900.[Ee][Xx][Ee]
+[Mm][Aa][Cc]900.[Ee][Xx][Ee]
+[Tt][Hh][Cc]1.[Ee][Xx][Ee]
+[Tt][Hh][Cc]2.[Ee][Xx][Ee]
+[Tt][Uu][Ll][Ii][Nn][Kk].[Ee][Xx][Ee]
+[Tt][Uu][Cc][Oo][Nn][Vv].[Ee][Xx][Ee]
+[Tt][Uu][Ll][Ii][Bb].[Ee][Xx][Ee]
+[Tt][Uu][Aa][Pp][Pp].[Ee][Xx][Ee]
+[Tt][Uu][Ff][Aa][Ll].[Ee][Xx][Ee]
+[Tt][Uu][Mm][Pp][Ll].[Ee][Xx][Ee]
+[Tt][Uu][Mm][Pp][Pp].[Ee][Xx][Ee]
+[Ss]242[Nn][Gg][Pp].[Ee][Xx][Ee]
+[Ee][Zz][Dd][Rr][Ii][Vv][Ee][Rr].[Dd][Ll][Ll]
+
+# Proprietary libraries of the official kit (lib/ngpcraft.lib replaces both)
+[Ss][Yy][Ss][Tt][Ee][Mm].[Ll][Ii][Bb]
+[Cc]900[Mm][Ll].[Ll][Ii][Bb]
