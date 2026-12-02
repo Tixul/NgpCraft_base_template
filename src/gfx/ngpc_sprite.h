@@ -16,7 +16,7 @@
  * id: sprite number (0-63)
  * x, y: screen position in pixels
  * tile: tile index (0-511)
- * pal: palette number (0-15)
+ * pal: palette number (0-15; mono build NGP_MONO=1: 0-1, stored in attr bit 5)
  * flags: combination of SPR_FRONT/MID/BEHIND, SPR_HFLIP/VFLIP, SPR_HCHAIN/VCHAIN */
 void ngpc_sprite_set(u8 id, u8 x, u8 y, u16 tile, u8 pal, u8 flags);
 

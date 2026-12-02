@@ -11,6 +11,9 @@
 #include "ngpc_log.h"
 #endif
 #include "ngpc_vramq.h"
+#if NGP_MONO
+#include "ngpc_gfx.h"   /* ngpc_gfx_mono_reset */
+#endif
 
 /* ---- State ---- */
 
@@ -166,6 +169,13 @@ void ngpc_init(void)
         for (w = 0; w < TILE_WORDS; w++)
             HW_TILE_DATA[w] = 0;
     }
+
+#if NGP_MONO
+    /* Mono build (header system code 0x00): the BIOS runs the cartridge in
+     * K1GE compat mode on the NGPC. Give the 6 grey-level palettes and their
+     * RGB shadow a known value (RAM is not zeroed at boot). */
+    ngpc_gfx_mono_reset();
+#endif
 
     /* Enable interrupts.
      * ngpcspec.txt: "software starts up with interrupts prohibited (DI)." */

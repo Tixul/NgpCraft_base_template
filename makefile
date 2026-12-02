@@ -50,6 +50,15 @@ NGP_PROFILE_RELEASE ?= 0
 NGP_DMA_ALLOW_VBLANK_TRIGGER ?= 0
 NGP_DMA_INSTALL_DONE_ISR ?= 0
 NGP_DMA_INSTALL_REARM_ISR ?= 0
+# Display target: 0 = NGPC colour (default), 1 = monochrome NGP game
+# (header system code 0x00, K1GE grey levels). See src/core/ngpc_config.h.
+NGP_MONO ?= 0
+
+# Mono objects live in their own folder: switching NGP_MONO never links a
+# .rel compiled for the other mode (cc900 gives make no header deps).
+ifneq ($(strip $(NGP_MONO)),0)
+OBJ_DIR = build/obj/mono
+endif
 
 CDEFS = \
 	-DNGP_ENABLE_SOUND=$(NGP_ENABLE_SOUND) \
@@ -61,7 +70,7 @@ CDEFS = \
 	-DNGP_PROFILE_RELEASE=$(NGP_PROFILE_RELEASE) \
 	-DNGP_DMA_ALLOW_VBLANK_TRIGGER=$(NGP_DMA_ALLOW_VBLANK_TRIGGER) \
 	-DNGP_DMA_INSTALL_DONE_ISR=$(NGP_DMA_INSTALL_DONE_ISR) \
-	-DNGP_DMA_INSTALL_REARM_ISR=$(NGP_DMA_INSTALL_REARM_ISR) \
+	-DNGP_DMA_INSTALL_REARM_ISR=$(NGP_DMA_INSTALL_REARM_ISR) 	-DNGP_MONO=$(NGP_MONO) \
 	-DNGP_FAR=__far \
 	-DNGP_NEAR=__near
 

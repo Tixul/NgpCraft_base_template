@@ -12,6 +12,7 @@
 #define NGPC_HW_H
 
 #include "ngpc_types.h"
+#include "ngpc_config.h"
 
 /* ======================================================================
  * CPU CONTROL & TIMERS (Internal I/O)
@@ -246,6 +247,52 @@
 #define RGB(r, g, b)    ((u16)(((u16)((r) & 0xFu))         \
                              | ((u16)((g) & 0xFu) << 4)    \
                              | ((u16)((b) & 0xFu) << 8)))
+
+/* ======================================================================
+ * MONOCHROME MODE (K1GE) - build option NGP_MONO=1
+ * Source: K1GETechRef "Palette LUT" 3-7, K2GETechRef 4-12, ngpcspec.txt
+ * "Monochrome/Color compatibility".
+ *
+ * A cartridge whose header system code is 0x00 runs on the original NGP,
+ * and on the NGPC in "K1GE upper palette compatible mode" (set by the BIOS
+ * from the header). In that mode:
+ *   - 2 palettes per plane (not 16), 3 colours each (+ colour 0 = clear);
+ *   - each colour is a LEVEL 0..7: 0 = white (lightest), 7 = black;
+ *   - the palette is picked by the P.C bit: bit 13 of a scroll map entry,
+ *     bit 5 of sprite attribute byte 1. CP.C (map bits 12-9) and 0x8C00 are
+ *     K2GE-only and ignored;
+ *   - the colour palette RAM 0x8200..0x83FF must not be used (spec).
+ * Level registers are bytes, low 3 bits; 0x8100/0x8104 (colour 0) must not
+ * be accessed. Layout: plane base + pal*4 + colour (1..3).
+ * The NGPC tints the levels with the BIOS grey ramp (measured:
+ * 0xFFF,0xDDD,0xBBB,0x999,0x777,0x444,0x333,0x000).
+ * ====================================================================== */
+
+#define HW_MONO_PAL_SPR     ((volatile u8 *)0x8100) /* SPPLT  : 0x8101..0x8107 */
+#define HW_MONO_PAL_SCR1    ((volatile u8 *)0x8108) /* SC1PLT : 0x8109..0x810F */
+#define HW_MONO_PAL_SCR2    ((volatile u8 *)0x8110) /* SC2PLT : 0x8111..0x8117 */
+
+#define MONO_PAL_COUNT      2       /* palettes per plane in mono mode       */
+#define MONO_LEVEL_WHITE    0       /* level 0 = lightest                    */
+#define MONO_LEVEL_BLACK    7       /* level 7 = darkest                     */
+#define SPR_MONO_PAL1       0x20    /* sprite attr byte 1, bit 5 = P.C       */
+#define MAP_MONO_PAL1       0x2000u /* scroll map entry, bit 13 = P.C        */
+
+/* Grey RGB colour that converts EXACTLY to mono level n (0 = white,
+ * 7 = black). Use it to write one palette that is right in both builds:
+ * the colour build shows the same greys. */
+#define NGP_SHADE(n)    RGB(15 - 2 * (n), 15 - 2 * (n), 15 - 2 * (n))
+
+/* Palettes usable per plane in the current build, and the palette bits
+ * of a scroll map entry for palette `pal` (CP.C bits 12-9 in colour,
+ * P.C bit 13 in mono). */
+#if NGP_MONO
+#define NGP_PAL_COUNT   MONO_PAL_COUNT
+#define NGP_MAP_PAL(pal) ((u16)(((pal) & 1u) ? MAP_MONO_PAL1 : 0u))
+#else
+#define NGP_PAL_COUNT   16
+#define NGP_MAP_PAL(pal) ((u16)((u16)((pal) & 0xFu) << 9))
+#endif
 
 /* ======================================================================
  * SPRITE VRAM

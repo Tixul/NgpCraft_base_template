@@ -26,11 +26,20 @@ void ngpc_sprite_set(u8 id, u8 x, u8 y, u16 tile, u8 pal, u8 flags)
     volatile u8 *s = HW_SPR_DATA + ((u16)id << 2);
 
     s[0] = (u8)(tile & 0xFF);
+#if NGP_MONO
+    /* K1GE: palette = P.C (attr bit 5); 0x8C00 is K2GE-only, not written. */
+    s[1] = (u8)((flags & (u8)~SPR_MONO_PAL1)
+              | ((pal & 1u) ? SPR_MONO_PAL1 : 0u)
+              | (u8)((tile >> 8) & 1));
+    s[2] = x;
+    s[3] = y;
+#else
     s[1] = flags | (u8)((tile >> 8) & 1);
     s[2] = x;
     s[3] = y;
 
     HW_SPR_PAL[id] = pal & 0x0F;
+#endif
 }
 
 void ngpc_sprite_move(u8 id, u8 x, u8 y)
@@ -56,9 +65,14 @@ void ngpc_sprite_hide_all(void)
 
 void ngpc_sprite_set_flags(u8 id, u8 flags)
 {
-    /* Preserve tile bit 8 (bit 0), replace everything else. */
+    /* Preserve tile bit 8 (bit 0), replace everything else.
+     * Mono build: also keep the palette (P.C, bit 5). */
     volatile u8 *s = HW_SPR_DATA + ((u16)id << 2);
+#if NGP_MONO
+    s[1] = (u8)((s[1] & (0x01 | SPR_MONO_PAL1)) | (flags & (u8)~SPR_MONO_PAL1));
+#else
     s[1] = (s[1] & 0x01) | flags;
+#endif
 }
 
 void ngpc_sprite_set_tile(u8 id, u16 tile)
@@ -70,5 +84,9 @@ void ngpc_sprite_set_tile(u8 id, u16 tile)
 
 u8 ngpc_sprite_get_pal(u8 id)
 {
+#if NGP_MONO
+    return (HW_SPR_DATA[((u16)id << 2) + 1u] & SPR_MONO_PAL1) ? 1u : 0u;
+#else
     return HW_SPR_PAL[id] & 0x0F;
+#endif
 }

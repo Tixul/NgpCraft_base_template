@@ -24,6 +24,10 @@ REM --- Flash save (standalone -- no system.lib required) ---
 REM     0 = disabled (default)   1 = enabled
 SET FlashSave=0
 
+REM --- Display target: 0 = NGPC colour (default), 1 = monochrome NGP game ---
+REM     (header 0x00, 2 palettes x 3 grey levels per plane; see ngpc_config.h)
+SET Mono=0
+
 REM --- ROM name (also update CartTitle in src/core/carthdr.h) ---
 SET romName=main
 
@@ -84,6 +88,7 @@ if not defined PYTHON_CMD (
 
 SET MAKEARGS=NAME=%romName% "PYTHON=%PYTHON_CMD%"
 if "%FlashSave%"=="1" SET MAKEARGS=%MAKEARGS% NGP_ENABLE_FLASH_SAVE=1
+if "%Mono%"=="1" SET MAKEARGS=%MAKEARGS% NGP_MONO=1
 
 make -f makefile clean %MAKEARGS%
 if errorlevel 1 goto :fail

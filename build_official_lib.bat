@@ -28,6 +28,9 @@ REM     Option 2: set an explicit path here.
 SET systemLibPath=
 IF EXIST "%~dp0system.lib" SET systemLibPath=%~dp0system.lib
 
+REM --- Display target: 0 = NGPC colour (default), 1 = monochrome NGP game ---
+SET Mono=0
+
 REM --- ROM name (also update CartTitle in src/core/carthdr.h) ---
 SET romName=main
 
@@ -91,6 +94,7 @@ if not defined PYTHON_CMD (
 )
 
 SET MAKEARGS=NAME=%romName% "PYTHON=%PYTHON_CMD%" NGP_ENABLE_FLASH_SAVE=1 "SYSTEM_LIB=%systemLibPath%"
+if "%Mono%"=="1" SET MAKEARGS=%MAKEARGS% NGP_MONO=1
 
 make -f makefile clean %MAKEARGS%
 if errorlevel 1 goto :fail

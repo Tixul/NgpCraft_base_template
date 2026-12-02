@@ -16,6 +16,7 @@ static volatile u16 *scr_map(u8 plane)
     return (plane == GFX_SCR1) ? HW_SCR1_MAP : HW_SCR2_MAP;
 }
 
+#if !NGP_MONO
 /* Get base pointer for a plane's palette RAM.
  * ngpcspec.txt: sprites=0x8200, scr1=0x8280, scr2=0x8300.
  * Each palette = 4 consecutive u16 entries. */
@@ -25,6 +26,34 @@ static volatile u16 *pal_base(u8 plane)
     if (plane == GFX_SCR1) return HW_PAL_SCR1;
     return HW_PAL_SCR2;
 }
+#endif
+
+/* ---- Monochrome mode (NGP_MONO=1) ----
+ * The K1GE level registers hold 3 bits per colour; the RGB the game asked
+ * for is kept in a shadow (48 bytes) so ngpc_gfx_get_palette() and the
+ * fades of ngpc_palfx / ngpc_transition keep working on RGB values. */
+#if NGP_MONO
+static u16 s_mono_rgb[3][MONO_PAL_COUNT][4];   /* [plane][pal][colour] */
+
+static volatile u8 *mono_base(u8 plane)
+{
+    if (plane == GFX_SPR)  return HW_MONO_PAL_SPR;
+    if (plane == GFX_SCR1) return HW_MONO_PAL_SCR1;
+    return HW_MONO_PAL_SCR2;
+}
+
+/* Store one colour in the shadow and its level in the K1GE register.
+ * Colour 0 is the clear colour: no register (0x8100/0x8104 must not be
+ * accessed), only the shadow. */
+static void mono_write(u8 plane, u8 pal_id, u8 color_idx, u16 color)
+{
+    pal_id    &= (u8)(MONO_PAL_COUNT - 1);
+    color_idx &= 3u;
+    s_mono_rgb[plane][pal_id][color_idx] = color;
+    if (color_idx != 0u)
+        mono_base(plane)[(u8)(pal_id * 4u + color_idx)] = ngpc_gfx_rgb_to_level(color);
+}
+#endif
 
 /* ---- Public API ---- */
 
@@ -88,7 +117,11 @@ static u16 make_entry(u16 tile, u8 pal, u8 hflip, u8 vflip)
      */
     return (tile & 0xFF)
          | ((((tile >> 8) & 1) << 8))
+#if NGP_MONO
+         | ((pal & 1u) ? MAP_MONO_PAL1 : 0u)    /* K1GE: P.C = bit 13 */
+#else
          | ((u16)(pal & 0xF) << 9)
+#endif
          | ((u16)(hflip & 1) << 15)
          | ((u16)(vflip & 1) << 14);
 }
@@ -112,7 +145,11 @@ void ngpc_gfx_get_tile(u8 plane, u8 x, u8 y, u16 *tile, u8 *pal)
     u16 entry = map[(u16)y * (u16)SCR_MAP_W + (u16)x];
 
     *tile = (entry & 0xFF) | (((entry >> 8) & 1) << 8);
+#if NGP_MONO
+    *pal  = (entry & MAP_MONO_PAL1) ? 1u : 0u;
+#else
     *pal  = (u8)((entry >> 9) & 0xF);
+#endif
 }
 
 void ngpc_gfx_clear(u8 plane)
@@ -160,7 +197,14 @@ void ngpc_gfx_set_rect_pal(u8 plane, u8 x, u8 y, u8 w, u8 h, u8 pal)
      * Full u16 mask: ~(0xF << 9) = 0xE1FF
      */
     volatile u16 *map = scr_map(plane);
+#if NGP_MONO
+    /* K1GE: palette = P.C (bit 13) only. */
+    u16 pal_mask = (u16)~MAP_MONO_PAL1;
+    u16 pal_bits = (pal & 1u) ? MAP_MONO_PAL1 : 0u;
+#else
+    u16 pal_mask = 0xE1FFu;
     u16 pal_bits = (u16)((u16)(pal & 0x0Fu) << 9);
+#endif
     u8 row, col, yr, xc;
     u16 base, entry;
 
@@ -170,7 +214,7 @@ void ngpc_gfx_set_rect_pal(u8 plane, u8 x, u8 y, u8 w, u8 h, u8 pal)
         for (col = 0; col < w; col++) {
             xc    = (u8)((u8)(x + col) & 0x1Fu);
             entry = map[base + xc];
-            entry = (entry & 0xE1FFu) | pal_bits;
+            entry = (entry & pal_mask) | pal_bits;
             map[base + xc] = entry;
         }
     }
@@ -183,6 +227,13 @@ void ngpc_gfx_set_palette(u8 plane, u8 pal_id, u16 c0, u16 c1, u16 c2, u16 c3)
      * Each palette = 4 consecutive u16 entries.
      * palette[pal_id * 4 + 0..3] = c0..c3.
      */
+#if NGP_MONO
+    /* K1GE: 2 palettes per plane (pal_id & 1), RGB converted to levels. */
+    mono_write(plane, pal_id, 0u, c0);
+    mono_write(plane, pal_id, 1u, c1);
+    mono_write(plane, pal_id, 2u, c2);
+    mono_write(plane, pal_id, 3u, c3);
+#else
     volatile u16 *base = pal_base(plane);
     u16 off = pal_id * 4;
 
@@ -190,15 +241,75 @@ void ngpc_gfx_set_palette(u8 plane, u8 pal_id, u16 c0, u16 c1, u16 c2, u16 c3)
     base[off + 1] = c1;
     base[off + 2] = c2;
     base[off + 3] = c3;
+#endif
+}
+
+void ngpc_gfx_get_palette(u8 plane, u8 pal_id, u16 *out)
+{
+#if NGP_MONO
+    u16 *src;
+    pal_id &= (u8)(MONO_PAL_COUNT - 1);
+    src = s_mono_rgb[plane][pal_id];
+    out[0] = src[0];
+    out[1] = src[1];
+    out[2] = src[2];
+    out[3] = src[3];
+#else
+    volatile u16 *base = pal_base(plane);
+    u16 off = (u16)pal_id * 4u;
+
+    out[0] = base[off + 0];
+    out[1] = base[off + 1];
+    out[2] = base[off + 2];
+    out[3] = base[off + 3];
+#endif
+}
+
+void ngpc_gfx_set_palette_mono(u8 plane, u8 pal_id, u8 l1, u8 l2, u8 l3)
+{
+    /* Colour 0 is clear: keep the white of NGP_SHADE(0) in the shadow. */
+    ngpc_gfx_set_palette(plane, pal_id, NGP_SHADE(0),
+                         NGP_SHADE(l1 & 7u), NGP_SHADE(l2 & 7u), NGP_SHADE(l3 & 7u));
+}
+
+u8 ngpc_gfx_rgb_to_level(u16 color)
+{
+    /* Luminance 0..15 = (5 R + 9 G + 2 B) / 16 (weights sum to 16, so a
+     * grey RGB(g,g,g) gives exactly g), then 8 levels, 0 = white. */
+    u16 y = (u16)(5u * (color & 0xFu)
+                + 9u * ((color >> 4) & 0xFu)
+                + 2u * ((color >> 8) & 0xFu));
+    y >>= 4;
+    return (u8)(7u - (u8)(y >> 1));
+}
+
+void ngpc_gfx_mono_reset(void)
+{
+#if NGP_MONO
+    /* Known start: the shadow is not zeroed at boot on the console.
+     * Every palette = clear, light grey, dark grey, black. */
+    u8 plane, pal;
+    for (plane = 0; plane < 3u; plane++)
+        for (pal = 0; pal < (u8)MONO_PAL_COUNT; pal++)
+            ngpc_gfx_set_palette_mono(plane, pal, 2u, 5u, 7u);
+#endif
 }
 
 void ngpc_gfx_set_bg_color(u16 color)
 {
+#if NGP_MONO
+    /* K1GE compat on the NGPC: BGC (bits 2-0) picks an entry of the
+     * background palette 0x83E0, which the BIOS fills with its grey ramp
+     * (entry n = level n) -- the game must not write it (spec). Original
+     * NGP: no background register, the background stays white. */
+    HW_BG_CTL = (u8)(0x80u | ngpc_gfx_rgb_to_level(color));
+#else
     /* Set background palette entry 0 and enable background.
      * ngpcspec.txt: BG palette at 0x83E0, BG_CTL at 0x8118.
      * BGON = bit7=1, bit6=0 (value 0x80) enables background color. */
     HW_PAL_BG[0] = color;
     HW_BG_CTL = 0x80;
+#endif
 }
 
 void ngpc_gfx_scroll(u8 plane, u8 x, u8 y)
@@ -291,8 +402,12 @@ u8 ngpc_gfx_char_over(void)
 
 void ngpc_gfx_set_color_direct(u8 plane, u8 pal_id, u8 color_idx, u16 color)
 {
+#if NGP_MONO
+    mono_write(plane, pal_id, color_idx, color);
+#else
     volatile u16 *base = pal_base(plane);
     base[(u16)(pal_id * 4u) + (u16)color_idx] = color;
+#endif
 }
 
 /* ---- Software tile rotation ---- */

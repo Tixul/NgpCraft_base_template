@@ -63,6 +63,11 @@ void ngpc_soam_put(u8 slot, u8 x, u8 y, u16 tile, u8 flags, u8 pal)
 
     /* Merge tile bit8 into attr bit0 (ngpcspec sprite format). */
     attr = (u8)(attr | (u8)((tile >> 8) & 1u));
+#if NGP_MONO
+    /* K1GE: palette = P.C (attr bit 5). s_col is still flushed to 0x8C00,
+     * which is reserved RAM in compat mode / absent on the NGP: no effect. */
+    attr = (u8)((attr & (u8)~SPR_MONO_PAL1) | ((pal & 1u) ? SPR_MONO_PAL1 : 0u));
+#endif
 
     p = &s_oam[(u16)slot * 4u];
     p[0] = (u8)(tile & 0xFFu);

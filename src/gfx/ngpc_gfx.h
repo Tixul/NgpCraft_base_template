@@ -52,7 +52,7 @@ void ngpc_gfx_load_tiles_u8_at(const u8 NGP_FAR *tiles, u16 tile_count, u16 offs
  * plane: GFX_SCR1 or GFX_SCR2
  * x, y: tile coordinates (0-31)
  * tile: tile index (0-511)
- * pal: palette number (0-15) */
+ * pal: palette number (0-15; mono build: 0-1) */
 void ngpc_gfx_put_tile(u8 plane, u8 x, u8 y, u16 tile, u8 pal);
 
 /* Place a tile with flip control.
@@ -84,11 +84,31 @@ void ngpc_gfx_set_rect_pal(u8 plane, u8 x, u8 y, u8 w, u8 h, u8 pal);
 
 /* Set a 4-color palette.
  * plane: GFX_SCR1, GFX_SCR2, or GFX_SPR
- * pal_id: palette number (0-15)
- * c0-c3: colors (use RGB() macro) */
+ * pal_id: palette number (0-15; mono build: 0-1, pal_id & 1 is used)
+ * c0-c3: colors (use RGB() macro)
+ * Mono build (NGP_MONO=1): each RGB is converted to a grey level 0-7
+ * (ngpc_gfx_rgb_to_level); use NGP_SHADE(n) for an exact level. */
 void ngpc_gfx_set_palette(u8 plane, u8 pal_id, u16 c0, u16 c1, u16 c2, u16 c3);
 
-/* Set background color (single RGB value). */
+/* Read back a palette as 4 RGB colours.
+ * Colour build: read from palette RAM. Mono build: the RGB values last
+ * passed to ngpc_gfx_set_palette / set_color_direct (software shadow). */
+void ngpc_gfx_get_palette(u8 plane, u8 pal_id, u16 *out);
+
+/* Set a palette by grey LEVELS (0 = white .. 7 = black), colours 1-3.
+ * Works in both builds: in colour it writes the matching greys (NGP_SHADE). */
+void ngpc_gfx_set_palette_mono(u8 plane, u8 pal_id, u8 l1, u8 l2, u8 l3);
+
+/* Convert a 12-bit RGB colour to a mono level 0 (white) .. 7 (black). */
+u8 ngpc_gfx_rgb_to_level(u16 color);
+
+/* Mono build: give every K1GE palette a known value (clear, light grey,
+ * dark grey, black). Called by ngpc_init(). No-op in the colour build. */
+void ngpc_gfx_mono_reset(void);
+
+/* Set background color (single RGB value).
+ * Mono build: converted to a grey level (BGC of 0x8118, BIOS grey ramp);
+ * on an original NGP the background is always white. */
 void ngpc_gfx_set_bg_color(u16 color);
 
 /* Set scroll offset for a plane. */

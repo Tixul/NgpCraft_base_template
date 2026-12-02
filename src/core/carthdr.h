@@ -14,6 +14,7 @@
 #define CARTHDR_H
 
 #include "ngpc_types.h"
+#include "ngpc_config.h"
 
 extern void main(void);
 
@@ -27,8 +28,15 @@ const FuncPtr EntryPoint = main;
 const short CartID = 0x0000;
 
 /* 1 byte: version sub-code */
-/* 1 byte: system code (0x00 = monochrome, 0x10 = color) */
+/* 1 byte: system code (0x00 = monochrome, 0x10 = color)
+ * 0x00: runs on the original NGP, and on the NGPC in K1GE compat mode
+ *       (the BIOS selects it from this byte).
+ * 0x10: NGPC colour (K2GE mode). Set by NGP_MONO (ngpc_config.h). */
+#if NGP_MONO
+const short CartSystem = 0x0000;
+#else
 const short CartSystem = 0x1000;
+#endif
 
 /* 12 bytes: game title (pad with spaces to exactly 12 chars) */
 const char CartTitle[12] = "NGPC2026    ";

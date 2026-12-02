@@ -381,7 +381,47 @@ make NGP_ENABLE_SOUND=0 NGP_ENABLE_FLASH_SAVE=0 NGP_ENABLE_DEBUG=0
 
 # Strip assert/log macros for release profile
 make NGP_PROFILE_RELEASE=1
+
+# Monochrome NGP game instead of NGPC colour (build.bat: SET Mono=1)
+make NGP_MONO=1
 ```
+
+### Colour (default) or monochrome game: `NGP_MONO`
+
+The template builds an **NGPC colour** game by default (`NGP_MONO=0`). With
+`NGP_MONO=1` it builds a **monochrome** game, like the original NGP titles:
+
+| | Colour (`NGP_MONO=0`) | Monochrome (`NGP_MONO=1`) |
+|---|---|---|
+| Header system code (0x200023) | `0x10` | `0x00` |
+| Runs on | NGPC | original NGP + NGPC (BIOS K1GE compat mode) |
+| Palettes per plane (SCR1, SCR2, SPR) | 16 | **2** (`pal & 1`) |
+| Colours | 3 of 4096 per palette | 3 grey levels of 8 per palette (0 = white, 7 = black) |
+| Map entry palette bits | CP.C, bits 12-9 | P.C, bit 13 |
+| Sprite palette | byte at `0x8C00+id` | attribute byte bit 5 |
+| Palette registers | `0x8200..0x83FF` (u16 RGB) | `0x8101..0x8117` (u8 levels) |
+
+The same game code works in both builds: `ngpc_gfx`, `ngpc_sprite`, `ngpc_palfx`,
+`ngpc_tilemap_blit.h` and the optional `ngpc_soam`, `ngpc_transition`, `ngpc_palman`
+switch registers by themselves. In mono, `RGB()` colours are converted to a grey
+level by luminance (`ngpc_gfx_rgb_to_level`). To control the greys exactly:
+
+```c
+ngpc_gfx_set_palette_mono(GFX_SCR1, 0, 2, 5, 7);   /* levels of colours 1..3 */
+ngpc_gfx_set_palette(GFX_SPR, 1, 0, NGP_SHADE(1), NGP_SHADE(4), NGP_SHADE(7));
+```
+
+`NGP_SHADE(n)` is the grey RGB that converts back to level `n` exactly, so a game
+written with it shows the same greys in the colour build.
+
+Mono rules:
+- design with **2 palettes per plane**: palette ids 2-15 fold onto 0/1;
+- the RGB values are kept in a 48-byte shadow, so `ngpc_gfx_get_palette()` and
+  the palette fades keep working;
+- `ngpc_gfx_set_bg_color()` picks a grey level (NGPC); the original NGP has no
+  background register: the background stays white;
+- mono objects go to `build/obj/mono/`, so switching the option never mixes objects;
+- `ngpc_is_color()` still tells the **hardware** (an NGPC running the mono game returns 1).
 
 ---
 
@@ -448,6 +488,9 @@ void ngpc_gfx_fill(plane, tile, pal);                // Fill with one tile
 
 // Palettes (4 colors each, 16 per plane)
 void ngpc_gfx_set_palette(plane, id, c0, c1, c2, c3);
+void ngpc_gfx_get_palette(plane, id, u16 out[4]);   // read back (mono: RGB shadow)
+void ngpc_gfx_set_palette_mono(plane, id, l1, l2, l3); // grey levels 0 (white)..7 (black)
+u8   ngpc_gfx_rgb_to_level(color);       // RGB -> mono level 0..7
 
 // Scroll
 void ngpc_gfx_scroll(plane, x, y);     // Set scroll offset

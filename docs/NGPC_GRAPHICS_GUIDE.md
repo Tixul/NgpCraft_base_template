@@ -435,3 +435,28 @@ En **cas PNG Manager** (Cas A), ce calcul est fait automatiquement dans le code 
 ### Téléportation caméra
 
 Si la caméra saute de plus de `NGPC_MAPSTREAM_MAX_DELTA` tiles (défaut : 10) en un frame (transition de scène, warp), appelle `ngpc_mapstream_init()` à nouveau pour re-blitter le viewport complet.
+
+---
+
+## 12. Jeu monochrome (`NGP_MONO=1`)
+
+Par défaut le template fabrique un jeu **couleur** NGPC. `make NGP_MONO=1` (ou `SET Mono=1` dans `build.bat`) fabrique un jeu **noir et blanc**, comme ceux de la NGP d'origine :
+
+- en-tête : code système `0x00` → tourne sur NGP, et sur NGPC en mode de compatibilité K1GE (choisi par le BIOS) ;
+- **2 palettes par plan** (SCR1, SCR2, sprites), 3 niveaux de gris chacune parmi 8 (0 = blanc, 7 = noir) ;
+- palette d'une case de décor = bit 13 (P.C) ; d'un sprite = bit 5 de l'octet d'attributs ;
+- registres de niveaux `0x8101..0x8107` (sprites), `0x8109..0x810F` (SCR1), `0x8111..0x8117` (SCR2) ; `0x8100`, `0x8104`… (couleur 0) ne doivent pas être touchés ; la RAM palette couleur `0x8200..0x83FF` non plus (spec SNK).
+
+Le code du jeu ne change pas : `ngpc_gfx_set_palette()` convertit chaque `RGB()` en niveau de gris (luminance), `put_tile`/`fill`/sprites placent le bit de palette mono. Pour choisir les gris exactement :
+
+```c
+ngpc_gfx_set_palette_mono(GFX_SCR1, 0, 2, 5, 7);   /* couleurs 1..3 */
+ngpc_gfx_set_palette(GFX_SCR1, 1, 0, NGP_SHADE(1), NGP_SHADE(4), NGP_SHADE(7));
+```
+
+`NGP_SHADE(n)` donne le gris RGB qui retombe exactement sur le niveau `n` : la version couleur affiche alors les mêmes gris.
+
+Pièges :
+- les palettes 2..15 se replient sur 0/1 (`pal & 1`) : un PNG converti doit tenir en **2 palettes par plan** ;
+- `ngpc_gfx_set_bg_color()` choisit un niveau de gris (NGPC) ; la NGP d'origine n'a pas de registre de fond : fond blanc ;
+- les fondus (`ngpc_palfx`, `ngpc_transition`) marchent : les RGB sont gardés dans une copie de 48 octets.

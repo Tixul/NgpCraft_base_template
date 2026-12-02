@@ -35,21 +35,10 @@ static PalfxSlot s_slots[PALFX_MAX_SLOTS];
 #define COLOR_G(c) (((c) >> 4) & 0xF)
 #define COLOR_B(c) (((c) >> 8) & 0xF)
 
-/* Read current palette from hardware. */
+/* Read current palette (hardware in colour, RGB shadow in mono). */
 static void read_palette(u8 plane, u8 pal_id, u16 *out)
 {
-    volatile u16 *base;
-    u16 off;
-
-    if (plane == GFX_SPR)       base = HW_PAL_SPR;
-    else if (plane == GFX_SCR1) base = HW_PAL_SCR1;
-    else                        base = HW_PAL_SCR2;
-
-    off = (u16)pal_id * 4;
-    out[0] = base[off + 0];
-    out[1] = base[off + 1];
-    out[2] = base[off + 2];
-    out[3] = base[off + 3];
+    ngpc_gfx_get_palette(plane, pal_id, out);
 }
 
 /* Write palette to hardware. */

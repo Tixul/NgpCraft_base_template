@@ -1,4 +1,5 @@
 #include "ngpc_transition.h"
+#include "ngpc_gfx.h"     /* mono build: palettes via ngpc_gfx */
 
 /* corrigé campagne 2026-11-08 : le fondu est fait ici, sur les 48 palettes
  * (SCR1, SCR2, SPR), au lieu de ngpc_palfx_*(plane, 0xFF, ...) qui visait la
@@ -6,6 +7,38 @@
 
 #define _TR_FADE_STEPS 15u
 
+#if NGP_MONO
+/* Mono build: the 6 K1GE palettes (2 per plane), through ngpc_gfx which
+ * keeps the RGB shadow and writes the grey levels. */
+static void tr_fill_white(void)
+{
+    u8 plane, pal;
+    for (plane = 0; plane < 3u; plane++)
+        for (pal = 0; pal < (u8)MONO_PAL_COUNT; pal++)
+            ngpc_gfx_set_palette(plane, pal, 0x0FFFu, 0x0FFFu, 0x0FFFu, 0x0FFFu);
+}
+
+static void tr_darken_step(void)
+{
+    u8 plane, pal, i;
+    u16 c[4], r, g, b;
+    for (plane = 0; plane < 3u; plane++) {
+        for (pal = 0; pal < (u8)MONO_PAL_COUNT; pal++) {
+            ngpc_gfx_get_palette(plane, pal, c);
+            for (i = 0; i < 4u; i++) {
+                r = (u16)(c[i] & 0x00Fu);
+                g = (u16)(c[i] & 0x0F0u);
+                b = (u16)(c[i] & 0xF00u);
+                if (r) r = (u16)(r - 0x001u);
+                if (g) g = (u16)(g - 0x010u);
+                if (b) b = (u16)(b - 0x100u);
+                c[i] = (u16)(r | g | b);
+            }
+            ngpc_gfx_set_palette(plane, pal, c[0], c[1], c[2], c[3]);
+        }
+    }
+}
+#else
 static void tr_fill_white(void)
 {
     volatile u16 *p = HW_PAL_SPR;            /* 0x8200..0x837F : SPR, SCR1, SCR2 */
@@ -30,6 +63,7 @@ static void tr_darken_step(void)
         p[i] = (u16)(r | g | b);
     }
 }
+#endif
 
 void ngpc_transition_init(NgpcTransition *tr, u8 phase_frames)
 {

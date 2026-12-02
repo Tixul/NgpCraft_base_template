@@ -64,8 +64,14 @@
 #define NGP_FAR
 #endif
 
-/* Total hardware sprite palette slots */
+#include "../../src/core/ngpc_config.h"
+
+/* Total hardware sprite palette slots (mono build: 2, K1GE) */
+#if NGP_MONO
+#define NGPC_PALMAN_SLOTS   2u
+#else
 #define NGPC_PALMAN_SLOTS   16u
+#endif
 
 /* Sentinel: slot or type is unoccupied / not found */
 #define NGPC_PALMAN_FREE    0xFFu

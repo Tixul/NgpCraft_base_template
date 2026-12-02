@@ -88,7 +88,7 @@
             __off  = (u16)__y * 32u + (u16)__x;                                  \
             __tile = (u16)((u16)(tile_base) + prefix##_map_tiles[__i]);          \
             __pal  = (u16)(prefix##_map_pals[__i] & 0x0Fu);                      \
-            HW_SCR1_MAP[__off] = (u16)(__tile + (__pal << 9));                   \
+            HW_SCR1_MAP[__off] = (u16)(__tile + NGP_MAP_PAL(__pal));                   \
         }                                                                        \
     } while (0)
 
@@ -105,7 +105,7 @@
             __off  = (u16)__y * 32u + (u16)__x;                                  \
             __tile = (u16)((u16)(tile_base) + prefix##_map_tiles[__i]);          \
             __pal  = (u16)(prefix##_map_pals[__i] & 0x0Fu);                      \
-            HW_SCR2_MAP[__off] = (u16)(__tile + (__pal << 9));                   \
+            HW_SCR2_MAP[__off] = (u16)(__tile + NGP_MAP_PAL(__pal));                   \
         }                                                                        \
     } while (0)
 
