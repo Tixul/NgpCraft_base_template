@@ -343,12 +343,14 @@ Le NGPC a deux "familles" de trucs HBlank (scanline) utiles:
 
 - `ngpc_raster`: ISR CPU sur Timer0 (HBlank) -> modifie 1-2 registres par ligne.
 - `ngpc_dma_raster`: MicroDMA (pas d'ISR CPU) -> stream 152 bytes vers un registre a chaque HBlank.
-- Correspondance lignes (campagne 2026-11-08, emulation ; A CONFIRMER CONSOLE) : `table[N]` s'affiche
-  sur la ligne N, pour les deux modules. L'H-int vu avec RAS_V = N arrive au DEBUT de la ligne N et
-  prepare la ligne N+1 (celui de la ligne 0 arrive en ligne 198 ; pas d'H-int en ligne 151).
-  Rappels `ngpc_raster_set_callback` : appeles pendant la ligne L-1 via une table indexee par RAS_V ;
-  un rappel d'une ecriture ecrit ~360 cycles apres l'H-int (ligne = 515) -> effet sur SA ligne.
-  Budget du corps du rappel : ~150 cycles (~10 instructions courtes), sinon une ligne trop tard.
+- Correspondance lignes (corrigee 2026-12-19) : `table[N]` s'affiche sur la ligne N, pour les deux
+  modules. L'H-int arrive une ligne AVANT celle qu'il annonce (lignes 198 et 0..150), et RAS_V y lit
+  la ligne EN PREPARATION, c'est-a-dire la ligne annoncee (0 pendant la ligne 198) : l'ISR ecrit donc
+  `table[RAS_V]`. Fait console du 16/12 (correction RAS.V de l'emulateur, INT-454 / K2GE-212) ;
+  l'ancienne version (2026-11-08) ecrivait `table[RAS_V + 1]` et decalait tout d'une ligne vers le haut.
+  Rappels `ngpc_raster_set_callback(L, ...)` : appeles par l'H-int qui annonce L ; un rappel d'une
+  ecriture change bien la ligne L (verifie a l'emulateur, image rendue). Garder le corps tres court
+  (~10 instructions courtes), sinon l'ecriture arrive une ligne trop tard.
 - (`ngpc_sprmux` : module ABANDONNE, retire du template ; pour beaucoup de sprites voir `optional/ngpc_soam`.)
 
 ### Regle d'or: Timer0 est la ressource critique

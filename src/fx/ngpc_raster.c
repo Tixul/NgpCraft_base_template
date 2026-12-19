@@ -30,9 +30,10 @@ static u8        s_scroll_plane;
 static u8             s_cb_line[RASTER_MAX_CB];
 static RasterCallback s_cb_fn[RASTER_MAX_CB];
 static u8             s_cb_count;
-/* Dispatch map indexed DIRECTLY by RAS_V at the H-int (0..198): slot+1 of
- * the first callback for the line that H-int announces (RAS_V+1, and line 0
- * for RAS_V 198), 0 = none. s_cb_next chains several callbacks on one line.
+/* Dispatch map indexed DIRECTLY by RAS_V at the H-int: slot+1 of the first
+ * callback for the line that H-int announces (= RAS_V, see below), 0 = none.
+ * Sized 199 so that any RAS_V value is a safe index. s_cb_next chains
+ * several callbacks on one line.
  * No index arithmetic, no search in the ISR: the user's write must land
  * before the next line is latched (see isr_cb). 199 + 8 bytes of RAM. */
 #define RASTER_HINT_LINES 199u
@@ -51,41 +52,39 @@ static volatile u8 *s_reg_y;
 
 /* ---- HBlank ISRs ----
  *
- * Corrige campagne 2026-11-08 :
- * 1. LIGNE : the H-int seen with RAS_V = N fires at the START of line N and
- *    announces line N+1 (ngpcspec: "signal generation begins 1 H before";
- *    no H-int at line 151, the one for line 0 comes at line 198). A write
- *    made during line N only shows from line N+1. The old ISR wrote
- *    table[RAS_V] -> every line got its neighbour's value and line 0 was
- *    never served. Each ISR now prepares the NEXT line.
+ * 1. LIGNE (corrige 2026-12-19, apres la correction RAS.V de l'emulateur du
+ *    16/12, INT-454 / K2GE-212, prouvee sur console) : the H-int fires one
+ *    line BEFORE the line it announces (ngpcspec: "signal generation begins
+ *    1 H before"; H-ints at lines 198 and 0..150), and RAS_V reads the line
+ *    IN PREPARATION, i.e. exactly the line that H-int announces (0 during
+ *    line 198). So each ISR writes table[RAS_V]. The 2026-11-08 version wrote
+ *    table[RAS_V + 1] (RASTER_NEXT), based on an emulator whose RAS.V lagged
+ *    one line: on the console every band started ONE LINE EARLY.
+ *    Measured in the emulator (cours 25, rendered frame, line by line): with
+ *    table[RAS_V] the bands start exactly on their line (47/48, 87/88, 135/136).
  * 2. DUREE : the old all-in-one C ISR took ~543 cycles in emulation, more
  *    than a line (515): 145 IRQs/frame instead of 152, lines skipped,
  *    callbacks at some lines never called. One small ISR per mode is now
  *    installed by raster_select(); the generic one (with callbacks) is only
  *    used when callbacks are registered. Keep callbacks few (1-2). */
 
-#define RASTER_NEXT(v) ((u8)(((v) == 198u) ? 0u : (u8)((v) + 1u)))
-
 static void __interrupt isr_idle(void) { }
 
 static void __interrupt isr_x(void)
 {
-    u8 l = HW_RAS_V;
-    l = RASTER_NEXT(l);
+    u8 l = HW_RAS_V;               /* the line being prepared */
     if (l < 152u) *s_reg_x = s_tab_x[l];
 }
 
 static void __interrupt isr_y(void)
 {
     u8 l = HW_RAS_V;
-    l = RASTER_NEXT(l);
     if (l < 152u) *s_reg_y = s_tab_y[l];
 }
 
 static void __interrupt isr_xy(void)
 {
     u8 l = HW_RAS_V;
-    l = RASTER_NEXT(l);
     if (l < 152u) {
         *s_reg_x = s_tab_x[l];
         *s_reg_y = s_tab_y[l];
@@ -95,14 +94,13 @@ static void __interrupt isr_xy(void)
 static void __interrupt isr_generic(void)
 {
     u8 i;
-    u8 v = HW_RAS_V;
-    u8 l = RASTER_NEXT(v);
+    u8 l = HW_RAS_V;               /* the line being prepared */
     if (l >= 152u) return;
     if (s_tab_x) *s_reg_x = s_tab_x[l];
     if (s_tab_y) *s_reg_y = s_tab_y[l];
-    /* A callback registered for line L runs during line L-1, so what it
-     * writes is in place when line L is drawn. */
-    i = s_cb_map[v];
+    /* A callback registered for line L runs during line L-1 (from the H-int
+     * that announces L), so what it writes is in place when L is drawn. */
+    i = s_cb_map[l];
     while (i) {
         s_cb_fn[i - 1u](l);
         i = s_cb_next[i - 1u];
@@ -235,8 +233,8 @@ u8 ngpc_raster_set_callback(u8 line, RasterCallback cb)
     s_cb_fn[s_cb_count]   = cb;
     s_cb_next[s_cb_count] = 0;
     {
-        /* H-int that announces `line`: RAS_V = line-1, or 198 for line 0. */
-        u8 v = (line == 0u) ? (u8)(RASTER_HINT_LINES - 1u) : (u8)(line - 1u);
+        /* H-int that announces `line`: RAS_V reads `line` there. */
+        u8 v = line;
         if (s_cb_map[v] == 0u) {
             s_cb_map[v] = (u8)(s_cb_count + 1u);
         } else {                           /* append to that line's chain */

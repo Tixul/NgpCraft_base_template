@@ -66,9 +66,10 @@ void ngpc_raster_clear_scroll(void);
  *       called from the H-int that precedes that line (during line-1), so a
  *       register it writes is in place for `line` -- IF it writes in time.
  * cb: function to call (must be VERY fast, ~10 instructions max).
- * TIMING (campagne 2026-11-08, emulation): the ISR looks the callback up
- * straight from RAS_V; a one-store callback writes ~360 cycles after the
- * H-int, inside the 515-cycle line -> lands on ITS line (gfx_raster ph4).
+ * TIMING: the ISR looks the callback up straight from RAS_V, which reads the
+ * line being prepared (= `line`). Checked 2026-12-19 in the emulator (rendered
+ * frame): a one-store callback registered for line 88 changes line 88, not 87
+ * (the 2026-11-08 code indexed RAS_V+1 and landed one line early on console).
  * Budget left for the callback body: ~150 cycles (~10 short instructions,
  * code in cart ROM). Longer -> its write lands one line late. Several
  * callbacks on the SAME line run one after the other (later ones late).
